@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin // Sniff Config</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div><span class="prompt">SNIFF CONFIG</span><span class="colon">:</span>admin<span class="cursor">_</span></div>
+  <form method="post" action="/admin/logout"><button class="small-btn" type="submit">LOGOUT</button></form>
+</header>
+
+<main>
+<section class="hero admin-page">
+  <div class="eyebrow">ADMIN DASHBOARD</div>
+  <h1 class="admin-title">SNIFF <span>MONITOR</span></h1>
+  <p class="subcopy">Pantau proses sniff yang berhasil dan gagal dari seluruh pengguna.</p>
+
+  <div class="stats">
+    <div><b id="total">0</b><span>TOTAL</span></div>
+    <div><b id="success">0</b><span>BERHASIL</span></div>
+    <div><b id="failed">0</b><span>GAGAL</span></div>
+  </div>
+
+  <div class="terminal admin-log">
+    <div class="terminal-head">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div>sniff_records.log</div>
+      <div class="terminal-tag">KHUSUS ADMIN</div>
+    </div>
+    <div id="rows" class="admin-list"></div>
+  </div>
+
+  <button id="wipe" class="danger-btn" type="button">HAPUS SEMUA HASIL</button>
+</section>
+</main>
+
+<div id="viewer" class="viewer hidden" role="dialog" aria-modal="true">
+  <div class="viewer-card">
+    <div class="viewer-head">
+      <div>
+        <div class="viewer-kicker">SNIFF DETAIL</div>
+        <b id="viewerTitle">HASIL</b>
+      </div>
+      <button class="small-btn" type="button" onclick="closeViewer()">TUTUP</button>
+    </div>
+
+    <div id="viewerMeta" class="viewer-meta"></div>
+
+    <div class="viewer-output-head">
+      <span>HASIL ANALISIS</span>
+      <button id="copyViewer" class="small-btn" type="button">SALIN</button>
+    </div>
+    <pre id="viewerText"></pre>
+  </div>
+</div>
+
+<script>
+const rows=document.getElementById('rows');
+const total=document.getElementById('total');
+const success=document.getElementById('success');
+const failed=document.getElementById('failed');
+const viewer=document.getElementById('viewer');
+const viewerText=document.getElementById('viewerText');
+const viewerTitle=document.getElementById('viewerTitle');
+const viewerMeta=document.getElementById('viewerMeta');
+let currentOutput='';
+
+function esc(v){
+  return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function date(v){
+  if(!v)return '—';
+  return new Date(v*1000).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'medium'});
+}
+function size(v){
+  v=Number(v||0);
+  if(v<1024)return v+' B';
+  if(v<1024*1024)return (v/1024).toFixed(1)+' KB';
+  return (v/1024/1024).toFixed(2)+' MB';
+}
+function prettyOutput(v){
+  if(v==null)return '';
+  if(typeof v==='string')return v;
+  try{return JSON.stringify(v,null,2)}catch{return String(v)}
+}
+
+async function load(){
+  const r=await fetch('/api/admin/stats',{cache:'no-store'});
+  if(!r.ok)return;
+  const d=await r.json();
+  total.textContent=d.total;
+  success.textContent=d.success;
+  failed.textContent=d.failed;
+
+  rows.innerHTML=d.items.map(x=>`
+    <article class="admin-row-card">
+      <div class="record-top">
+        <div class="record-id">#${x.id}</div>
+        <div class="record-format">${esc(x.format||'UNKNOWN')}</div>
+        <div class="record-status ${x.status==='SUCCESS'?'ok':'bad'}">${esc(x.status)}</div>
+      </div>
+      <div class="record-file">${esc(x.filename)}</div>
+      <div class="record-info">
+        <span>USER <b>${esc(x.user)}</b></span>
+        <span>${esc(size(x.size))}</span>
+        <span>${esc(date(x.created_at))}</span>
+      </div>
+      <div class="record-actions">
+        <button class="small-btn primary-btn" type="button" onclick="view(${x.id})">LIHAT DETAIL</button>
+        <button class="small-btn" type="button" onclick="del(${x.id})">HAPUS</button>
+      </div>
+    </article>
+  `).join('') || '<div class="status success">BELUM ADA HASIL</div>';
+}
+
+async function view(id){
+  const r=await fetch('/api/admin/result/'+id,{cache:'no-store'});
+  const d=await r.json();
+  if(!d.ok)return;
+  const x=d.item;
+  currentOutput=prettyOutput(x.result||x.error||'Tidak ada output');
+  viewerTitle.textContent=`#${x.id}  ${x.filename}`;
+  viewerMeta.innerHTML=`
+    <div><span>FORMAT</span><b>${esc(x.format||'UNKNOWN')}</b></div>
+    <div><span>STATUS</span><b class="${x.status==='SUCCESS'?'ok':'bad'}">${esc(x.status)}</b></div>
+    <div><span>USER</span><b>${esc((x.owner_token||'').slice(0,8)||'unknown')}</b></div>
+    <div><span>UKURAN</span><b>${esc(size(x.size))}</b></div>
+    <div><span>DURASI</span><b>${esc(x.duration_ms||0)} ms</b></div>
+    <div><span>WAKTU</span><b>${esc(date(x.created_at))}</b></div>
+  `;
+  viewerText.textContent=currentOutput;
+  viewer.classList.remove('hidden');
+}
+
+function closeViewer(){viewer.classList.add('hidden')}
+viewer.addEventListener('click',e=>{if(e.target===viewer)closeViewer()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeViewer()});
+
+document.getElementById('copyViewer').onclick=async()=>{
+  if(!currentOutput)return;
+  try{
+    await navigator.clipboard.writeText(currentOutput);
+  }catch{
+    const ta=document.createElement('textarea');
+    ta.value=currentOutput;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+  }
+  const b=document.getElementById('copyViewer');
+  const old=b.textContent;b.textContent='TERSALIN';setTimeout(()=>b.textContent=old,1200);
+};
+
+async function del(id){
+  if(!confirm('Hapus hasil ini?'))return;
+  await fetch('/api/admin/result/'+id,{method:'DELETE'});
+  load();
+}
+
+document.getElementById('wipe').onclick=async()=>{
+  if(!confirm('Hapus SEMUA hasil sniff?'))return;
+  await fetch('/api/admin/all',{method:'DELETE'});
+  closeViewer();load();
+};
+
+load();
+setInterval(load,10000);
+</script>
+
+<style>
+.admin-title{font-size:clamp(38px,8vw,68px);margin:10px 0 8px;font-family:var(--mono);letter-spacing:-.065em;line-height:.95}
+.admin-title span{color:var(--green)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:26px 0 24px}
+.stats div{border:1px solid #25372a;background:#0b100d;padding:18px 16px;min-height:100px}
+.stats b{display:block;font:700 34px var(--mono);color:var(--green);margin-bottom:9px}
+.stats span{font:9px var(--mono);letter-spacing:.13em;color:#5e7164}
+.subcopy{max-width:620px;color:#718378;font:12px var(--mono);line-height:1.7}
+.admin-list{padding:8px 12px}
+.admin-row-card{border-bottom:1px solid #162319;padding:16px 4px}
+.admin-row-card:last-child{border-bottom:0}
+.record-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font:9px var(--mono)}
+.record-id{color:#dce8df;font-weight:700}
+.record-format{border:1px solid #294331;padding:3px 6px;color:#7da98a}
+.record-status{font-weight:700;letter-spacing:.08em}
+.ok{color:#67d894}.bad{color:#d88484}
+.record-file{margin-top:9px;color:#b9cabe;font:700 12px var(--mono);overflow-wrap:anywhere}
+.record-info{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;color:#52655a;font:9px var(--mono)}
+.record-info b{color:#839a89;font-weight:500}
+.record-actions{display:flex;gap:6px;margin-top:12px}
+.primary-btn{color:var(--green2);border-color:#3b6447;background:#0d2015}
+.danger-btn{margin-top:12px;border:1px solid #573333;background:#160d0d;color:#d99b9b;padding:10px 14px;font:10px var(--mono);cursor:pointer}
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:14px;z-index:10;backdrop-filter:blur(5px)}
+.viewer.hidden{display:none}
+.viewer-card{width:min(860px,100%);max-height:90vh;background:#0a0f0c;border:1px solid #294331;display:flex;flex-direction:column;box-shadow:0 30px 100px rgba(0,0,0,.65)}
+.viewer-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-bottom:1px solid #1b2a20;font:10px var(--mono);color:#8fb39a}
+.viewer-kicker{font-size:8px;letter-spacing:.16em;color:var(--green);margin-bottom:5px}
+.viewer-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#17251b;border-bottom:1px solid #1b2a20}
+.viewer-meta div{background:#0a0f0c;padding:10px 12px;min-width:0}
+.viewer-meta span{display:block;color:#506459;font:8px var(--mono);letter-spacing:.1em;margin-bottom:5px}
+.viewer-meta b{display:block;color:#a8b9ad;font:9px var(--mono);overflow-wrap:anywhere}
+.viewer-output-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #1b2a20;color:#64806d;font:9px var(--mono);letter-spacing:.1em}
+.viewer-card pre{margin:0;padding:16px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:11px var(--mono);line-height:1.65;color:#d4ded6;min-height:180px}
+@media(max-width:650px){
+  .admin-page{padding-top:48px}
+  .stats{grid-template-columns:1fr;gap:8px;margin-top:22px}
+  .stats div{min-height:84px;padding:15px}
+  .stats b{font-size:30px}
+  .admin-list{padding:6px 10px}
+  .record-info{gap:9px 14px}
+  .record-actions .small-btn{flex:1}
+  .viewer{padding:8px}
+  .viewer-card{max-height:94vh}
+  .viewer-meta{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</body>
+</html>

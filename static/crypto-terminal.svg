@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" role="img" aria-label="Decryptor core">
+<defs>
+  <radialGradient id="g" cx="50%" cy="50%" r="60%">
+    <stop offset="0" stop-color="#173d28"/><stop offset="1" stop-color="#07100b"/>
+  </radialGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="900" height="330" rx="14" fill="url(#g)"/>
+<g stroke="#63e69a" fill="none" opacity=".28">
+ <path d="M0 55H900M0 110H900M0 165H900M0 220H900M0 275H900"/>
+ <path d="M75 0V330M150 0V330M225 0V330M300 0V330M375 0V330M450 0V330M525 0V330M600 0V330M675 0V330M750 0V330M825 0V330"/>
+</g>
+<g filter="url(#glow)" stroke="#63e69a" fill="none">
+ <rect x="290" y="72" width="320" height="186" rx="18" stroke-width="3"/>
+ <rect x="330" y="103" width="240" height="124" rx="12" stroke-width="2"/>
+ <path d="M450 36V72M450 258V294M254 165H290M610 165H646" stroke-width="3"/>
+ <path d="M450 122c-27 0-49 22-49 49v22h98v-22c0-27-22-49-49-49z" stroke-width="4"/>
+ <rect x="425" y="176" width="50" height="55" rx="7" fill="#63e69a" fill-opacity=".18" stroke-width="3"/>
+ <path d="M450 190v-9c0-13 10-24 23-24s23 11 23 24v9" stroke-width="3" transform="translate(-23 0)"/>
+ <path d="M365 155H390M510 155H535M365 205H390M510 205H535" stroke-width="3"/>
+</g>
+<g fill="#63e69a" opacity=".45">
+ <circle cx="250" cy="165" r="4"/><circle cx="650" cy="165" r="4"/>
+</g>
+</svg>
